@@ -57,6 +57,7 @@ internal object WidgetActions {
   private const val REQUEST_OPEN_APP = 3
   private const val REQUEST_NOW_TOGGLE = 4
   private const val REQUEST_NOW_STOP = 5
+  private const val REQUEST_NUDGE = 6
 
   /** One background thread per :widget process: every DB read and write runs here in order. */
   val executor: ExecutorService = Executors.newSingleThreadExecutor()
@@ -114,13 +115,28 @@ internal object WidgetActions {
     )
   }
 
+  /** Its own alarm: the same receiver, but a request code apart from the refresh one. */
+  fun nudgePendingIntent(context: Context): PendingIntent =
+    PendingIntent.getBroadcast(
+      context,
+      REQUEST_NUDGE,
+      Intent(context, WidgetActionReceiver::class.java).setAction(ACTION_ALARM),
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
   fun widgetIds(context: Context): IntArray =
     AppWidgetManager.getInstance(context)
       .getAppWidgetIds(ComponentName(context, TodayWidgetProvider::class.java))
 
   /** Main-process safe: only sends a broadcast to the :widget receiver, never touches the DB. */
   fun requestUpdate(context: Context) {
-    if (widgetIds(context).isEmpty()) return
+    // With no widget placed, only a nudge still showing has something to learn.
+    if (widgetIds(context).isEmpty() && !MorningNudge.isShowing(context)) return
+    requestRefresh(context)
+  }
+
+  /** Like [requestUpdate], but also with no widget placed: the morning nudge does not need one. */
+  fun requestRefresh(context: Context) {
     val intent = Intent(context, WidgetActionReceiver::class.java).setAction(ACTION_REFRESH)
     context.sendBroadcast(intent)
   }
@@ -136,6 +152,8 @@ internal object WidgetActions {
   fun requestTimerStop(context: Context, habitId: String, onDone: () -> Unit) {
     val intent = Intent(context, WidgetActionReceiver::class.java)
       .setAction(ACTION_STOP_TIMER)
+      // Someone is waiting on this one, so not behind the background broadcasts.
+      .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
       .putExtra(EXTRA_ID, habitId)
     context.sendOrderedBroadcast(
       intent,
@@ -161,6 +179,12 @@ internal object WidgetActions {
         WidgetUpdater.updateAll(appContext)
       } catch (e: Exception) {
         Log.w("LifeWidget", "Widget work failed", e)
+      }
+      // Apart: it sets its own next alarm, whatever happened above.
+      try {
+        MorningNudge.run(appContext)
+      } catch (e: Exception) {
+        Log.w("LifeWidget", "Morning nudge failed", e)
       } finally {
         pending.finish()
       }

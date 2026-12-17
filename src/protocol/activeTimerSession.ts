@@ -52,6 +52,19 @@ export function activeTimerElapsedMs(
   return Math.max(0, nowMs - startedMs - pausedMs);
 }
 
+/**
+ * What a finished session is worth, in seconds: its active time, but no more
+ * than what was left of the day it started on, which is the day it is logged
+ * against. Without the ceiling a timer forgotten overnight logs the night.
+ * The widget's `cappedSessionSeconds` (TodayRules.kt) is the same rule.
+ */
+export function activeTimerLoggableSeconds(session: ActiveTimerSession, endedAtMs: number): number {
+  const [year, month, day] = session.calendarDate.split('-').map(Number);
+  const startOfNextDay = new Date(year, month - 1, day + 1).getTime();
+  const leftInDay = Math.max(0, startOfNextDay - new Date(session.startedAt).getTime());
+  return Math.floor(Math.min(activeTimerElapsedMs(session, endedAtMs), leftInDay) / 1000);
+}
+
 export function activeTimerElapsedSeconds(
   session: ActiveTimerSession,
   nowMs = Date.now(),

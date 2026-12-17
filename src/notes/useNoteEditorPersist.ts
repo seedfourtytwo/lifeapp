@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard } from 'react-native';
+import { AppState, Keyboard } from 'react-native';
 import { clampNoteBody } from './noteBodyLimits';
 import {
   canRedoNoteChunk,
@@ -18,7 +18,8 @@ type Options = {
   date: string | null;
   sessionKey: string | null;
   initialBody: string;
-  onPersist?: (body: string) => void;
+  /** Resolves false when the write failed, so the same text is offered again. */
+  onPersist?: (body: string) => void | Promise<boolean>;
 };
 
 /**
@@ -44,7 +45,7 @@ export function useNoteEditorPersist({
   const seededSessionKeyRef = useRef<string | null>(null);
   const draftRef = useRef(draft);
   draftRef.current = draft;
-  const lastPersistedRef = useRef(clampNoteBody(initialBody));
+  const lastPersistedRef = useRef<string | null>(clampNoteBody(initialBody));
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onPersistRef = useRef(onPersist);
   onPersistRef.current = onPersist;
@@ -78,7 +79,9 @@ export function useNoteEditorPersist({
     if (body === lastPersistedRef.current) return;
     lastPersistedRef.current = body;
     setPersistedBody(body);
-    onPersistRef.current?.(body);
+    void Promise.resolve(onPersistRef.current?.(body)).then((saved) => {
+      if (saved === false && lastPersistedRef.current === body) lastPersistedRef.current = null;
+    });
   };
 
   const flushPendingPersist = () => {
@@ -156,12 +159,23 @@ export function useNoteEditorPersist({
     Keyboard.dismiss();
   }, [visible, date, sessionKey, initialBody]);
 
+  // Android stops timers while the app is in the background, so a pending save
+  // would wait for a return that may never come: write it on the way out.
+  const flushRef = useRef(flushPendingPersist);
+  flushRef.current = flushPendingPersist;
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active' && persistTimerRef.current) flushRef.current();
+    });
+    return () => sub.remove();
+  }, []);
+
   useEffect(
     () => () => {
       if (persistTimerRef.current) {
         clearTimeout(persistTimerRef.current);
         persistTimerRef.current = null;
-        onPersistRef.current?.(draftRef.current);
+        void onPersistRef.current?.(draftRef.current);
       }
     },
     [],

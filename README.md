@@ -9,14 +9,14 @@ Data stays in SQLite on the phone: no account, no cloud sync.
 
 | Area | Notes |
 |------|--------|
-| **Today** | One list mirroring the widget: running timers, habits, counters, todos, then done; weather chip + calendar glyph in the day header, each opening a peek panel |
+| **Today** | One list mirroring the widget: running timers, habits, counters, todos, then done; weather chip in the day header, opening a peek panel |
 | **Habits** | Check-off or timer; streaks; drag-reorder |
 | **Counters** | +/undo/edit total; optional daily target + streak; drag-reorder; daily reset |
-| **Nutrition** | Food catalog (protocol *catalog*, not a kind) + day log; weekly distinct-plant count; pushed from More |
+| **Nutrition** | Food catalog (protocol *catalog*, not a kind) + day log; weekly distinct-plant count; hidden for now, no link leads to it |
 | **Todos** | Open list with due dates + drag-reorder; completed rows kept as history |
 | **Trackers** | Create, edit, archive/restore, delete; curated icons |
 | **Notes / journals** | Per-tracker day notes + journal notebooks; on-device mic dictation |
-| **Calendar** | Local events, recurrence, reminders (ambient — not a protocol kind) |
+| **Calendar** | Local events, recurrence, reminders (ambient — not a protocol kind); hidden for now, no link leads to it |
 | **Weather** | Header chip (icon + temperature) opening a forecast peek with humidity (ambient); coarse location only |
 | **Review** | Week / Month / Year completion rate and one tile per tracker; tap for its history |
 | **More → Your data** | JSON export/import; granular Clear data… |
@@ -35,23 +35,23 @@ The authoritative value is `CURRENT_SCHEMA_VERSION` in [`src/db/migrations.ts`](
 ```
 Pager (dock: three words)
 ├── Today — one list: Now · habits · counters · Todos · Done
-│   └── Day header — date, weather chip, calendar glyph; progress line → Review
+│   └── Day header — date, weather chip; progress line → Review
 ├── Journal — notebooks, dated feed
 └── More — settings page
-    ├── Manage: Calendar · Review · Trackers · Finished todos · Food · Ingredients
-    ├── Look · General · Reminders (evening check-in)
+    ├── Manage: Review · Trackers · Finished todos
+    ├── Look · General · Reminders (morning nudge, evening check-in)
     └── Your data — backup, restore, clear
 
 Pushed screens
-├── Calendar — month browse / edit (from the calendar peek, or More)
+├── Calendar — month browse / edit (no way in for now)
 └── Review — Week / Month / Year, one tile per tracker (from the progress line, or More)
 ```
 
 Today opens on a day header: the date in the display face, and under it one
 line — a segment per item due, the done ones filled, then the tally — which
-opens Review. Beside the date sit two glyphs — the weather chip
-(condition and temperature, nothing else) and the calendar — and each opens a
-`HeaderPeekSheet`: one small bottom panel, written once and used twice.
+opens Review. Beside the date sits the weather chip
+(condition and temperature, nothing else), which opens a `HeaderPeekSheet`, one
+small bottom panel.
 
 - **Active** trackers appear on Today.
 - **Archive** hides from Today; history kept.

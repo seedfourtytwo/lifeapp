@@ -19,6 +19,7 @@ import type { LifeEvent } from '../event';
 import {
   type ActiveTimerSession,
   activeTimerElapsedSeconds,
+  activeTimerLoggableSeconds,
 } from '../activeTimerSession';
 import {
   OptionalTrackerIconSchema,
@@ -375,7 +376,7 @@ export function buildTimerSessionPayloadFromSession(
   options?: { trackCompleted?: boolean },
 ): { value: number; meta: Extract<HabitEventMeta, { source: 'timer_session' }> } {
   const startedAt = new Date(session.startedAt);
-  const durationSeconds = Math.max(1, activeTimerElapsedSeconds(session, endedAt.getTime()));
+  const durationSeconds = Math.max(1, activeTimerLoggableSeconds(session, endedAt.getTime()));
   return buildTimerSessionPayloadFromDuration(startedAt, endedAt, durationSeconds, options);
 }
 

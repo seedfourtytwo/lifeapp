@@ -1016,7 +1016,8 @@ export const useEventStore = create<EventState>((set, get) => ({
       const dataEpochAtStart = getDataGeneration('protocol');
       // Persist onto the day the timer started — not the day Done/rollover ran.
       const persistDate = session.calendarDate;
-      const ourWriteEpoch = bumpWriteEpoch(elementId);
+      const dataReplaced = () => dataEpochAtStart !== getDataGeneration('protocol');
+      bumpWriteEpoch(elementId);
       const releasePending = beginPendingWrite(elementId);
 
       const endedAt = new Date();
@@ -1034,64 +1035,54 @@ export const useEventStore = create<EventState>((set, get) => ({
 
       try {
         await withDbWriteLock(async () => {
-          if (eventWriteSuperseded(dataEpochAtStart, elementId, ourWriteEpoch)) {
-            return;
-          }
+          // Only a replaced dataset drops the session. A newer write to the same
+          // habit (a skip tapped with Done) must not: this row is the only record
+          // of the time, and the lock already orders the two.
+          if (dataReplaced()) return;
 
           const db = await getDatabase();
-          const existingEvents = await eventRepo.getEventsForElementOnDate(
+          const day = await eventRepo.logTimerSession(
             db,
-            elementId,
-            persistDate,
+            {
+              id: newId(),
+              elementId,
+              timestamp: endedAt.toISOString(),
+              date: persistDate,
+              value,
+              meta,
+              protocolVersion: PROTOCOL_VERSION,
+            },
+            config,
           );
-          const nextEvents = [...existingEvents, { value, meta }];
-          // From SQLite, not the in-memory total: another writer may have logged.
-          const storedTotal = sumEventValues(existingEvents);
-          const committedTotal = storedTotal + value;
-          const wasComplete = isHabitDayComplete(storedTotal, config, existingEvents);
-          const isComplete = isHabitDayComplete(committedTotal, config, nextEvents);
 
-          if (eventWriteSuperseded(dataEpochAtStart, elementId, ourWriteEpoch)) {
-            return;
-          }
-
-          await eventRepo.insertEvent(db, {
-            id: newId(),
-            elementId,
-            timestamp: endedAt.toISOString(),
-            date: persistDate,
-            value,
-            meta,
-            protocolVersion: PROTOCOL_VERSION,
-          });
-
-          if (eventWriteSuperseded(dataEpochAtStart, elementId, ourWriteEpoch)) {
-            return;
-          }
+          if (dataReplaced()) return;
 
           // Target-crossing chime plays live in HabitTimerWidget.
           // Natural play-once end sets playChime; manual Done must not chime.
           if (stopOpts?.playChime) {
             void playHabitCompleteChime();
           }
-          if (!wasComplete && isComplete) {
+          if (!day.wasDone && day.done) {
             void playHabitCompleteHaptic();
           }
 
-          const { streak, failureStreak, score } = await loadHabitStreak(elementId, config);
+          let streaks: { streak: number; failureStreak: number; score?: number } | null = null;
+          try {
+            streaks = await loadHabitStreak(elementId, config);
+          } catch {
+            // The row committed; streaks catch up on the next refresh.
+          }
+          if (dataReplaced()) return;
           applyTodayMaps(
             elementId,
             persistDate,
-            { dailyTotal: committedTotal, habitDone: isComplete, streak, failureStreak, score },
+            { dailyTotal: day.total, habitDone: day.done, skipRow: false, ...(streaks ?? {}) },
             set,
             get,
           );
         });
       } catch (error) {
-        if (
-          eventWriteSuperseded(dataEpochAtStart, elementId, ourWriteEpoch) ||
-          habitTimerStopAbortRestore.has(elementId)
-        ) {
+        if (dataReplaced() || habitTimerStopAbortRestore.has(elementId)) {
           throw error;
         }
         const restored = {

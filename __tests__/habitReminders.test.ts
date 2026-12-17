@@ -19,6 +19,14 @@ const mockRequestPermissionsAsync = jest.fn(
 );
 const mockSetNotificationHandler = jest.fn();
 
+/** Where Expo modules live on the new architecture; React Native's `NativeModules` never lists them. */
+let mockNotificationsLinked = false;
+jest.mock('expo-modules-core', () => ({
+  ...jest.requireActual('expo-modules-core'),
+  requireOptionalNativeModule: (name: string) =>
+    mockNotificationsLinked && name === 'ExpoPushTokenManager' ? {} : null,
+}));
+
 jest.mock('expo-notifications', () => ({
   setNotificationHandler: mockSetNotificationHandler,
   scheduleNotificationAsync: mockScheduleNotificationAsync,
@@ -51,13 +59,7 @@ function habitElement(overrides: Partial<HabitConfig> = {}, id = 'h1'): ElementD
 /** habitReminders.native.ts has closure-scoped singleton state — reset per test for isolation. */
 function freshModule(available: boolean): typeof import('../src/notifications/habitReminders.native') {
   jest.resetModules();
-  // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires -- fresh require after resetModules()
-  const { NativeModules } = require('react-native');
-  if (available) {
-    NativeModules.ExpoPushTokenManager = {};
-  } else {
-    delete NativeModules.ExpoPushTokenManager;
-  }
+  mockNotificationsLinked = available;
   // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires -- fresh require after resetModules()
   return require('../src/notifications/habitReminders.native');
 }

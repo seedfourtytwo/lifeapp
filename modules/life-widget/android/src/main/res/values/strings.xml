@@ -35,4 +35,7 @@
   <string name="life_widget_todo_today">Due today</string>
   <string name="life_widget_todo_due">Due %1$s</string>
   <string name="life_widget_reopen_todo_a11y">Reopen %1$s</string>
+  <string name="life_widget_nudge_channel">Morning nudge</string>
+  <string name="life_widget_nudge_title">Nothing started yet</string>
+  <string name="life_widget_nudge_text">Pick one thing. It all counts.</string>
 </resources>

@@ -26,6 +26,7 @@ import { ConfirmHost } from './src/components/sheet';
 import AppNavigator from './src/navigation/AppNavigator';
 import { useAppBootstrap } from './src/hooks/useAppBootstrap';
 import { useCalendarReminderSync } from './src/hooks/useCalendarReminderSync';
+import { useMorningNudgeSync } from './src/hooks/useMorningNudgeSync';
 import { useEveningCheckInSync } from './src/hooks/useEveningCheckInSync';
 import { useHabitReminderSync } from './src/hooks/useHabitReminderSync';
 import { useWidgetSync } from './src/hooks/useWidgetSync';
@@ -63,6 +64,7 @@ function ThemedApp() {
   useAppBootstrap();
   useCalendarReminderSync();
   useEveningCheckInSync();
+  useMorningNudgeSync();
   useHabitReminderSync();
   useWidgetSync();
 

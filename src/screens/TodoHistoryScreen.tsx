@@ -1,13 +1,15 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Text, useTheme } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import EmptyState from '../components/EmptyState';
+import { confirm, notify } from '../components/sheet/confirm';
 import FilledField from '../components/sheet/FilledField';
 import { getDatabase } from '../db/client';
 import * as todoRepo from '../db/repositories/todoRepository';
 import { getDateLocale } from '../i18n';
 import { toDateString, type Todo } from '../protocol';
+import { useTodoStore } from '../store/todoStore';
 import { formatShortDate } from '../utils/dates';
 import { useAppTheme } from '../hooks/useAppTheme';
 import { layout, space } from '../theme/spacing';
@@ -35,6 +37,9 @@ function formatTime(iso: string): string {
  * Completed todos, newest first. Read straight from SQLite rather than through
  * the todo store: the store holds the open list, and years of finished todos
  * have no business sitting in memory behind the Today page.
+ *
+ * Tapping one offers to put it back on Today: a slip noticed a day late has no
+ * other way back.
  */
 export default function TodoHistoryScreen() {
   const theme = useTheme();
@@ -49,7 +54,11 @@ export default function TodoHistoryScreen() {
 
   const activeDate = DATE_ONLY.test(dateFilter.trim()) ? dateFilter.trim() : undefined;
 
+  // Each keystroke asks again, and answers can land out of order.
+  const loadGeneration = useRef(0);
+
   const load = useCallback(async () => {
+    const generation = ++loadGeneration.current;
     setLoading(true);
     try {
       const db = await getDatabase();
@@ -58,19 +67,41 @@ export default function TodoHistoryScreen() {
         date: activeDate,
         limit: HISTORY_LIMIT,
       });
+      if (generation !== loadGeneration.current) return;
       setTodos(rows);
       setError(false);
     } catch (loadError) {
       console.warn('Failed to load todo history', loadError);
-      setError(true);
+      if (generation === loadGeneration.current) setError(true);
     } finally {
-      setLoading(false);
+      if (generation === loadGeneration.current) setLoading(false);
     }
   }, [search, activeDate]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const offerReopen = async (todo: Todo) => {
+    const confirmed = await confirm({
+      title: t('history.reopenTitle', { title: todo.title }),
+      message: t('history.reopenBody'),
+      confirmLabel: t('history.reopenAction'),
+    });
+    if (!confirmed) return;
+    try {
+      await useTodoStore.getState().setCompleted(todo.id, false);
+    } catch (reopenError) {
+      void notify({
+        title: t('common:alerts.couldNotSave'),
+        message:
+          reopenError instanceof Error
+            ? reopenError.message
+            : t('common:errors.somethingWentWrongRetry'),
+      });
+    }
+    await load();
+  };
 
   /** Day headings, in the order the query already returned. */
   const days = useMemo(() => {
@@ -141,8 +172,11 @@ export default function TodoHistoryScreen() {
             {formatShortDate(day.date)}
           </Text>
           {day.todos.map((todo) => (
-            <View
+            <Pressable
               key={todo.id}
+              onPress={() => void offerReopen(todo)}
+              accessibilityRole="button"
+              accessibilityLabel={t('row.undoneA11y', { title: todo.title })}
               style={[
                 styles.row,
                 {
@@ -167,7 +201,7 @@ export default function TodoHistoryScreen() {
                   {t('history.completedAt', { time: formatTime(todo.completedAt) })}
                 </Text>
               ) : null}
-            </View>
+            </Pressable>
           ))}
         </View>
       ))}

@@ -1,3 +1,4 @@
+import { stopWidgetTimer } from 'life-widget';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { create } from 'zustand';
 import { getDatabase } from '../db/client';
@@ -327,6 +328,15 @@ export const useElementStore = create<ElementState>((set, get) => ({
     // Invalidate in-flight counter/toggle writes, then drain them before archive.
     bumpWriteEpoch(elementId);
     await awaitElementEventWrites(elementId);
+    // A widget timer on an archived habit has no row left to stop it from:
+    // end it now, so its time is logged.
+    if (existing.kind === 'habit') {
+      try {
+        await stopWidgetTimer(elementId);
+      } catch (error) {
+        console.warn('Could not stop the widget timer before archive', error);
+      }
+    }
 
     const archivedAt = new Date().toISOString();
 

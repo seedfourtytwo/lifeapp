@@ -21,7 +21,7 @@ Active plan for Life Dashboard. Intent only — do not scaffold protocol, DB, or
 | Calendar | Local events, recurrence, reminders, Home peek (ambient) |
 | Weather | Home mood chip, forecast strip, fling physics (ambient); coarse location |
 | Data | Full JSON backup; granular Clear data… |
-| Nutrition | Food catalog standard (protocol catalog, not a kind) + day log. **Food** (this week's plate, catalogue search to add) and **Ingredients** manager (virtualised) are pushed screens under More → Manage. Mon–Sun distinct-plant count toward 30. Catalogue starts empty. |
+| Nutrition | Food catalog standard (protocol catalog, not a kind) + day log. **Food** (this week's plate, catalogue search to add) and **Ingredients** manager (virtualised) are pushed screens, **hidden since Dec 2026** (the owner does not use them): nothing links to them until their two rows go back into `MoreScreen`. Data and backup are untouched. Mon–Sun distinct-plant count toward 30. Catalogue starts empty. |
 | Todos | Open list on Today with due dates, drag-reorder; completed rows kept (never deleted) and browsable in Todo history. App data, not an `ElementKind`. |
 | Review | Replaces Insights: Week / Month / Year completion rate with plain-sentence comparison, one tile per tracker (strength + day strip), tap through to tracker history (year heatmap, 90-day strength line, counter target-hit streak). |
 | In-app confirm sheet | `confirm()` / `notify()` replace every stock `Alert`; works on web too. |

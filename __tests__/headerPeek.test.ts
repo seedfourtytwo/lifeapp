@@ -195,8 +195,7 @@ describe('calendar peek sheet', () => {
  * The chip lives inside `DayHeader` rather than being handed in through its
  * `actions` slot, so every Home tab gets it without five call sites agreeing.
  * These render the header directly to hold that: what appears, and what the
- * weather switch takes away. The calendar glyph has no switch — it is part of
- * the header on every tab.
+ * weather switch takes away. The calendar glyph is gone: nothing was in it.
  */
 describe('the day header chip', () => {
   function renderHeader(settings: {
@@ -264,13 +263,13 @@ describe('the day header chip', () => {
     const { strings, a11yLabels } = renderHeader({ weatherWidgetEnabled: true });
     expect(strings).toContain('18°');
     expect(a11yLabels.join(' | ')).toContain('Weather 18°, Cloudy');
-    expect(a11yLabels).toContain('Open calendar');
+    expect(a11yLabels).not.toContain('Open calendar');
   });
 
-  it('drops the chip when weather is switched off, keeping the calendar glyph', () => {
+  it('drops the chip when weather is switched off', () => {
     const { strings, a11yLabels } = renderHeader({ weatherWidgetEnabled: false });
     expect(strings).not.toContain('18°');
-    expect(a11yLabels).toContain('Open calendar');
+    expect(a11yLabels).not.toContain('Open calendar');
   });
 });
 
@@ -278,7 +277,7 @@ describe('the day header chip', () => {
  * The calendar peek used to be behind a switch. It is not any more: it costs
  * nothing until it is tapped, and a setting whose answer is always "on" is a
  * row in Settings nobody reads. The store, the protocol key and the Settings
- * switch are all gone — what is left is a glyph nothing can take away.
+ * switch are all gone, and since then the glyph too.
  */
 describe('the retired calendar widget setting', () => {
   it('no longer names a calendar widget settings key', () => {

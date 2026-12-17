@@ -10,11 +10,12 @@
  */
 import React from 'react';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
-import { Keyboard, StyleSheet } from 'react-native';
+import { AppState, Keyboard, StyleSheet } from 'react-native';
 import { IconButton, Modal, PaperProvider, TouchableRipple } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import '../src/i18n';
 import { sheetBottomPadding } from '../src/components/sheet/sheetGesture';
+import { useNoteEditorPersist } from '../src/notes/useNoteEditorPersist';
 import { getThemeDecorations } from '../src/theme/decorations';
 
 const mockFocus = { current: true };
@@ -194,6 +195,108 @@ describe('note sheet and navigation', () => {
     mockFocus.current = false;
     const { onDismiss } = renderSheet({ visible: false });
     expect(onDismiss).not.toHaveBeenCalled();
+  });
+});
+
+describe('closing while dictating', () => {
+  function close(tree: ReactTestRenderer) {
+    act(() => {
+      (tree.root.findByType(Modal).props.onDismiss as () => void)();
+    });
+  }
+
+  afterEach(() => {
+    mockField.sessionOpen = false;
+  });
+
+  it('commits what was said before it closes', () => {
+    mockField.sessionOpen = true;
+    const onPersist = jest.fn(async () => true);
+    const { tree, onDismiss } = renderSheet({ onPersist });
+
+    close(tree);
+    expect(mockField.finish).toHaveBeenCalledTimes(1);
+    expect(onDismiss).not.toHaveBeenCalled();
+
+    act(() => {
+      mockOptions.current?.onChangeText('said before closing');
+    });
+    act(() => {
+      mockOptions.current?.onFinished?.();
+    });
+    expect(onPersist).toHaveBeenCalledWith('said before closing');
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes at once on a second press, so a stuck take never traps the sheet', () => {
+    mockField.sessionOpen = true;
+    const { tree, onDismiss } = renderSheet();
+    close(tree);
+    close(tree);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('typed text and leaving the app', () => {
+  it('writes a pending autosave when the app goes to the background', () => {
+    const changes: ((state: string) => void)[] = [];
+    // Once only: React Native's own jest stub must be back for the next mount.
+    (AppState.addEventListener as jest.Mock).mockImplementationOnce(
+      (_type: string, fn: (state: string) => void) => {
+        changes.push(fn);
+        return { remove: () => undefined };
+      },
+    );
+    let hook!: ReturnType<typeof useNoteEditorPersist>;
+    const onPersist = jest.fn(async () => true);
+    function Probe() {
+      hook = useNoteEditorPersist({
+        visible: true,
+        date: '2026-11-04',
+        sessionKey: 'k',
+        initialBody: '',
+        onPersist,
+      });
+      return null;
+    }
+    act(() => {
+      mounted.push(TestRenderer.create(React.createElement(Probe)));
+    });
+    act(() => {
+      hook.draftRef.current = 'half a thought';
+      hook.schedulePersist();
+    });
+    expect(onPersist).not.toHaveBeenCalled();
+    act(() => {
+      for (const change of changes) change('background');
+    });
+    expect(onPersist).toHaveBeenCalledWith('half a thought');
+  });
+
+  it('offers the same text again after a save that failed', async () => {
+    let hook!: ReturnType<typeof useNoteEditorPersist>;
+    const onPersist = jest.fn(async () => false);
+    function Probe() {
+      hook = useNoteEditorPersist({
+        visible: true,
+        date: '2026-11-04',
+        sessionKey: 'k',
+        initialBody: '',
+        onPersist,
+      });
+      return null;
+    }
+    act(() => {
+      mounted.push(TestRenderer.create(React.createElement(Probe)));
+    });
+    await act(async () => {
+      hook.draftRef.current = 'kept';
+      hook.flushPendingPersist();
+    });
+    await act(async () => {
+      hook.flushPendingPersist();
+    });
+    expect(onPersist).toHaveBeenCalledTimes(2);
   });
 });
 

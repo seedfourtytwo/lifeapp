@@ -35,4 +35,7 @@
   <string name="life_widget_todo_today">Pour aujourd’hui</string>
   <string name="life_widget_todo_due">Pour le %1$s</string>
   <string name="life_widget_reopen_todo_a11y">Rouvrir %1$s</string>
+  <string name="life_widget_nudge_channel">Petit rappel du matin</string>
+  <string name="life_widget_nudge_title">Rien de commencé pour l’instant</string>
+  <string name="life_widget_nudge_text">Choisissez une seule chose. Tout compte.</string>
 </resources>

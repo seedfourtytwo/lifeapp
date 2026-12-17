@@ -24,9 +24,8 @@ type Props = {
   children?: React.ReactNode;
   /**
    * Page-specific buttons, aligned with the date — journal notebooks, an add
-   * button. The weather chip and the calendar glyph are *not* passed in here:
-   * they belong to the header on every page, so `DayHeaderPeeks` renders them
-   * before whatever the page adds.
+   * button. The weather chip is *not* passed in here: it belongs to the header on
+   * every page, so `DayHeaderPeeks` renders it before whatever the page adds.
    */
   actions?: React.ReactNode;
 };

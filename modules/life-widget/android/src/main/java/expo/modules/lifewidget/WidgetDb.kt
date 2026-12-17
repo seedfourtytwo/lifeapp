@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseLockedException
 import android.database.sqlite.SQLiteException
 import android.os.Build
 import android.util.Log
@@ -120,6 +121,19 @@ object WidgetDb {
     if (!hasTable(db, "app_settings")) return null
     return db.rawQuery("SELECT value FROM app_settings WHERE key = ?", arrayOf(key))
       .use { c -> if (c.moveToFirst()) c.getString(0) else null }
+  }
+
+  /** Null when there is no database to read. */
+  fun readNudgeDay(context: Context): NudgeDay? = withDb(context) { db ->
+    if (readSetting(db, NudgeRules.ENABLED_KEY) != "true") return@withDb NudgeDay(null, started = false, due = false)
+    val today = LocalDate.now()
+    val time = LocalTime.now()
+    val minute = TodayRules.parseHHmm(readSetting(db, NudgeRules.TIME_KEY)) ?: NudgeRules.DEFAULT_MINUTE
+    val model = (readSnapshot(db, today, time.hour * 60 + time.minute) as? WidgetSnapshot.Ready)?.model
+    val logged = db.rawQuery("SELECT 1 FROM events WHERE date = ? LIMIT 1", arrayOf(today.toString()))
+      .use { it.moveToFirst() }
+    val running = model?.rows.orEmpty().any { it is WidgetRow.Habit && it.startedAtMs != null }
+    NudgeDay(minute, started = logged || running || (model?.done ?: 0) > 0, due = (model?.due ?: 0) > 0)
   }
 
   private fun readSnapshot(db: SQLiteDatabase, today: LocalDate, minuteOfDay: Int): WidgetSnapshot {
@@ -267,7 +281,15 @@ object WidgetDb {
 
   private inline fun <T> inImmediateTransaction(db: SQLiteDatabase, block: () -> T): T {
     // BEGIN IMMEDIATE: take the write lock before reading, like withImmediateTransaction.
-    db.beginTransactionNonExclusive()
+    // The pragma in withDb reaches a pooled reading connection, not necessarily
+    // this writing one, which then gives up after the system's own 2.5 s. One
+    // more wait covers the app's long writes; a lost tap has no second chance.
+    try {
+      db.beginTransactionNonExclusive()
+    } catch (e: SQLiteDatabaseLockedException) {
+      Log.w(TAG, "Database busy, waiting once more", e)
+      db.beginTransactionNonExclusive()
+    }
     try {
       val result = block()
       db.setTransactionSuccessful()
@@ -466,11 +488,15 @@ object WidgetDb {
   fun dropOrphanedSoundTimers(context: Context, playingHabitId: String?) {
     withDb(context) { db ->
       if (!hasTable(db, "app_settings")) return@withDb
+      fun orphansIn(timers: Map<String, RunningTimer>) = timers.filter { (id, timer) ->
+        id != playingHabitId && timer.pausedAtMs == null && habitRules(db, id)?.soundTrackId != null
+      }
+      // Every redraw asks, and the answer is nearly always "none": look before
+      // taking the write lock, which would make the app wait for nothing.
+      if (orphansIn(readWidgetTimers(db)).isEmpty()) return@withDb
       inImmediateTransaction(db) {
         val timers = readWidgetTimers(db)
-        val orphans = timers.filter { (id, timer) ->
-          id != playingHabitId && timer.pausedAtMs == null && habitRules(db, id)?.soundTrackId != null
-        }
+        val orphans = orphansIn(timers)
         if (orphans.isEmpty()) return@inImmediateTransaction
         for (id in orphans.keys) timers.remove(id)
         writeWidgetTimers(db, timers)

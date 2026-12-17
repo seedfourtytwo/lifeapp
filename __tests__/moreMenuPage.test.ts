@@ -91,15 +91,24 @@ describe('the More page', () => {
 
   it('offers the places you manage', () => {
     const found = morePageTexts();
-    for (const row of ['Manage', 'Trackers', 'Finished todos', 'Food', 'Ingredients']) {
+    for (const row of ['Manage', 'Trackers', 'Finished todos']) {
       expect(found).toContain(row);
     }
   });
 
-  it('leads with Calendar and Review, which have no word in the dock', () => {
+  // The owner does not use the food part for now. Its screens, data and place in
+  // the backup stay; only the way in is gone.
+  it('keeps the food part out of sight', () => {
+    const found = morePageTexts();
+    expect(found).not.toContain('Food');
+    expect(found).not.toContain('Ingredients');
+  });
+
+  it('leads with Review, and keeps the unused calendar out of sight', () => {
     const tree = renderMorePage();
     const titles = tree.root.findAllByType(SettingsRow).map((row) => row.props.title);
-    expect(titles.slice(0, 2)).toEqual(['Calendar', 'Review']);
+    expect(titles[0]).toBe('Review');
+    expect(titles).not.toContain('Calendar');
     act(() => {
       tree.unmount();
     });
@@ -128,6 +137,17 @@ describe('the More page', () => {
     expect(found).toContain('Evening check-in');
     expect(found).toContain('Check-in time');
     expect(found).toContain('21:15');
+  });
+
+  it('offers the morning nudge, off until asked for, with its time once on', () => {
+    expect(useSettingsStore.getState().morningNudgeEnabled).toBe(false);
+    const off = morePageTexts();
+    expect(off).toContain('Morning nudge');
+    expect(off).not.toContain('Nudge time');
+    useSettingsStore.setState({ morningNudgeEnabled: true, morningNudgeTime: '08:15' });
+    const on = morePageTexts();
+    expect(on).toContain('Nudge time');
+    expect(on).toContain('08:15');
   });
 
   it('hides the time while the check-in is off', () => {

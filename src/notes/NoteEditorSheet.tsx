@@ -63,7 +63,7 @@ export type NoteEditorSheetProps = {
   activeChapterId?: string | null;
   onDismiss: () => void;
   /** Checkpoint to SQLite without closing. */
-  onPersist?: (body: string) => void;
+  onPersist?: (body: string) => void | Promise<boolean>;
   onSave: (body: string) => void;
   /** `chapterIds` null means the whole day — a tracker note, or nothing to choose. */
   onShare?: (body: string, chapterIds: string[] | null) => void | Promise<void>;
@@ -148,6 +148,13 @@ export default function NoteEditorSheet({
   // Set by Done, read when the take has been committed: Done files a quick
   // dictation, while a take that ended on its own leaves the sheet open.
   const doneRequestedRef = React.useRef(false);
+  // Set by closing mid-take: the words reach the draft only once the take is
+  // committed, so the sheet closes when that has happened.
+  const closeRequestedRef = React.useRef(false);
+  // A close belongs to the note it was asked on, never to the next one.
+  React.useEffect(() => {
+    closeRequestedRef.current = false;
+  }, [sessionKey]);
 
   const isJournal = kind === 'journal';
   const noun = isJournal ? t('note.journalNoun') : t('note.noteNoun');
@@ -171,11 +178,19 @@ export default function NoteEditorSheet({
       ? t('note.dictationHintTruncatedJournal')
       : t('note.dictationHintTruncatedNote'),
     onSessionChange: (open) => {
-      if (open) persist.setTextEditing(false);
+      if (!open) return;
+      // A close asked of an earlier take must not end this one.
+      closeRequestedRef.current = false;
+      persist.setTextEditing(false);
     },
     onFinished: () => {
       const done = doneRequestedRef.current;
       doneRequestedRef.current = false;
+      if (closeRequestedRef.current) {
+        // Already closed by Save: another note may be opening by now.
+        if (visible) closeNow();
+        return;
+      }
       if (!autoStartDictation || saving) return;
       if (!persist.draftRef.current.trim()) {
         // Opened by a tracker's mic button and nothing was said: get out of the way.
@@ -264,9 +279,21 @@ export default function NoteEditorSheet({
     idle: theme.colors.onSurface,
   });
 
-  const requestDismiss = () => {
+  const closeNow = () => {
+    closeRequestedRef.current = false;
     persist.flushPendingPersist();
     onDismiss();
+  };
+
+  // Closing keeps what was said, like it keeps what was typed. A second press
+  // while the take is still being written closes at once: never trap the sheet.
+  const requestDismiss = () => {
+    if (dictation.sessionOpen && !closeRequestedRef.current) {
+      closeRequestedRef.current = true;
+      dictation.finish();
+      return;
+    }
+    closeNow();
   };
 
   const requestDismissRef = React.useRef(requestDismiss);

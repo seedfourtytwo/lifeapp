@@ -7,9 +7,11 @@ import {
   type ClearAppDataOptions,
 } from '../db/resetAppData';
 import {
+  canSaveBackupToPhone,
   exportBackupToFile,
   importBackupFromFile,
   isImportBackupAvailable,
+  saveBackupToPhone,
 } from '../utils/protocolBackup';
 import { exportBackupAlertKeys } from '../utils/protocolBackupResult';
 import { reloadStoresAfterImport } from '../utils/reloadStoresAfterImport';
@@ -25,6 +27,24 @@ export function useProtocolBackup() {
     try {
       const { titleKey, bodyKey } = exportBackupAlertKeys(await exportBackupToFile());
       void notify({ title: t(titleKey), message: t(bodyKey) });
+    } catch (error) {
+      void notify({
+        title: t('settings:data.exportFailedTitle'),
+        message: error instanceof Error ? error.message : t('settings:data.exportFailedBodyFallback'),
+      });
+    } finally {
+      setBusy(false);
+    }
+  }, [t]);
+
+  const handleSaveToPhone = useCallback(async () => {
+    setBusy(true);
+    try {
+      if (!(await saveBackupToPhone())) return;
+      void notify({
+        title: t('settings:data.backupSavedTitle'),
+        message: t('settings:data.savedToPhoneBody'),
+      });
     } catch (error) {
       void notify({
         title: t('settings:data.exportFailedTitle'),
@@ -146,8 +166,10 @@ export function useProtocolBackup() {
   return {
     busy,
     importAvailable: isImportBackupAvailable(),
+    saveToPhoneAvailable: canSaveBackupToPhone(),
     clearSheetVisible,
     handleExport,
+    handleSaveToPhone,
     handleImport,
     openClearSheet,
     dismissClearSheet,

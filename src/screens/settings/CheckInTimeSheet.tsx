@@ -5,6 +5,8 @@ import { parseEveningCheckInTime } from '../../protocol/appSettings';
 
 type Props = {
   visible: boolean;
+  /** Which reminder the time is for. */
+  title: string;
   /** The stored time, HH:mm. */
   value: string;
   onDismiss: () => void;
@@ -13,11 +15,11 @@ type Props = {
 };
 
 /**
- * Where the evening check-in's time is typed: one field, taken the way the
+ * Where a reminder's time is typed: one field, taken the way the
  * tracker editor takes a time window — "20:00", "8:30" or "2000" all do — and
  * refused with a sentence when it is not a time of day.
  */
-export default function CheckInTimeSheet({ visible, value, onDismiss, onSave }: Props) {
+export default function CheckInTimeSheet({ visible, title, value, onDismiss, onSave }: Props) {
   const { t } = useTranslation('settings');
   const [draft, setDraft] = useState(value);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +53,7 @@ export default function CheckInTimeSheet({ visible, value, onDismiss, onSave }: 
       visible={visible}
       onDismiss={onDismiss}
       dismissable={!saving}
-      title={t('reminders.timeTitle')}
+      title={title}
       primaryAction={{
         label: t('common:actions.save'),
         onPress: () => void handleSave(),
@@ -59,7 +61,7 @@ export default function CheckInTimeSheet({ visible, value, onDismiss, onSave }: 
       }}
     >
       <FilledField
-        accessibilityLabel={t('reminders.timeTitle')}
+        accessibilityLabel={title}
         placeholder={t('reminders.timePlaceholder')}
         value={draft}
         onChangeText={(text) => {

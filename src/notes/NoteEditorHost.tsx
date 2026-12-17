@@ -36,7 +36,7 @@ export default function NoteEditorHost({ session }: Props) {
       activeChapterId={sheet.activeChapterId}
       saving={saving}
       onDismiss={dismiss}
-      onPersist={(body) => void persist(body)}
+      onPersist={persist}
       onSave={(body) => void save(body)}
       onShare={(body, chapterIds) => void share(body, chapterIds)}
       onSelectChapter={(id, body) => void selectChapter(id, body)}

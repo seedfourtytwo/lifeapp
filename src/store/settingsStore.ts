@@ -7,6 +7,7 @@ import { i18n } from '../i18n';
 import {
   APP_SETTING_KEYS,
   DEFAULT_EVENING_CHECK_IN_ENABLED,
+  DEFAULT_MORNING_NUDGE_TIME,
   DEFAULT_EVENING_CHECK_IN_TIME,
   isAppLanguage,
   isWeatherLocationMode,
@@ -52,6 +53,8 @@ interface SettingsState {
   appLanguage: AppLanguage;
   eveningCheckInEnabled: boolean;
   eveningCheckInTime: string;
+  morningNudgeEnabled: boolean;
+  morningNudgeTime: string;
   weatherWidgetEnabled: boolean;
   weatherLocationMode: WeatherLocationMode;
   weatherPlaceName: string | null;
@@ -63,6 +66,8 @@ interface SettingsState {
   setAppLanguage: (language: AppLanguage) => Promise<void>;
   setEveningCheckInEnabled: (enabled: boolean) => Promise<void>;
   setEveningCheckInTime: (time: string) => Promise<void>;
+  setMorningNudgeEnabled: (enabled: boolean) => Promise<void>;
+  setMorningNudgeTime: (time: string) => Promise<void>;
   setWeatherWidgetEnabled: (enabled: boolean) => Promise<void>;
   setWeatherLocationMode: (mode: WeatherLocationMode) => Promise<void>;
   setWeatherPlace: (place: {
@@ -77,6 +82,8 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   appLanguage: 'system',
   eveningCheckInEnabled: DEFAULT_EVENING_CHECK_IN_ENABLED,
   eveningCheckInTime: DEFAULT_EVENING_CHECK_IN_TIME,
+  morningNudgeEnabled: false,
+  morningNudgeTime: DEFAULT_MORNING_NUDGE_TIME,
   weatherWidgetEnabled: false,
   weatherLocationMode: 'manual',
   weatherPlaceName: null,
@@ -97,6 +104,8 @@ export const useSettingsStore = create<SettingsState>((set) => ({
           APP_SETTING_KEYS.eveningCheckInEnabled,
           APP_SETTING_KEYS.eveningCheckInTime,
           APP_SETTING_KEYS.habitRemindersEnabled,
+          APP_SETTING_KEYS.morningNudgeEnabled,
+          APP_SETTING_KEYS.morningNudgeTime,
           APP_SETTING_KEYS.weatherWidgetEnabled,
           APP_SETTING_KEYS.weatherLocationMode,
           APP_SETTING_KEYS.weatherPlaceName,
@@ -171,6 +180,12 @@ export const useSettingsStore = create<SettingsState>((set) => ({
           appLanguage,
           eveningCheckInEnabled,
           eveningCheckInTime,
+          morningNudgeEnabled: parseBool(
+            stored.get(APP_SETTING_KEYS.morningNudgeEnabled) ?? null,
+          ),
+          morningNudgeTime:
+            parseEveningCheckInTime(stored.get(APP_SETTING_KEYS.morningNudgeTime)) ??
+            DEFAULT_MORNING_NUDGE_TIME,
           weatherWidgetEnabled: parseBool(storedWeatherEnabled),
           weatherLocationMode,
           weatherPlaceName: storedPlaceName,
@@ -232,6 +247,28 @@ export const useSettingsStore = create<SettingsState>((set) => ({
       const db = await getDatabase();
       await settingsRepo.setSetting(db, APP_SETTING_KEYS.eveningCheckInTime, parsed);
       set({ eveningCheckInTime: parsed });
+    });
+  },
+
+  setMorningNudgeEnabled: async (enabled) => {
+    await withGuardedSettingsWrite(async () => {
+      const db = await getDatabase();
+      await settingsRepo.setSetting(
+        db,
+        APP_SETTING_KEYS.morningNudgeEnabled,
+        enabled ? 'true' : 'false',
+      );
+      set({ morningNudgeEnabled: enabled });
+    });
+  },
+
+  setMorningNudgeTime: async (time) => {
+    const parsed = parseEveningCheckInTime(time);
+    if (!parsed) return;
+    await withGuardedSettingsWrite(async () => {
+      const db = await getDatabase();
+      await settingsRepo.setSetting(db, APP_SETTING_KEYS.morningNudgeTime, parsed);
+      set({ morningNudgeTime: parsed });
     });
   },
 

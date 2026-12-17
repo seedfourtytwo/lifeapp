@@ -48,6 +48,9 @@
     "empty": "Rien de terminé pour l'instant.",
     "emptySearch": "Aucune tâche terminée ne correspond.",
     "completedAt": "Fait {{time}}",
-    "loadFailed": "Impossible de charger l'historique."
+    "loadFailed": "Impossible de charger l'historique.",
+    "reopenTitle": "Remettre {{title}} dans Aujourd'hui ?",
+    "reopenBody": "Elle ne comptera plus comme faite ce jour-là.",
+    "reopenAction": "Remettre"
   }
 }

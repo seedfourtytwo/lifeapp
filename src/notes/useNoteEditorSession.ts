@@ -138,13 +138,15 @@ export function useNoteEditorSession(options: Options = {}) {
     // Always close — X must work even if a persist/save is in flight.
     // Keep persistTargetRef so a hide-flush still writes the last note.
     openGenerationRef.current += 1;
+    // Now, not at the next render: a write failing in between must be reported.
+    sessionRef.current = null;
     setSession(null);
   }, []);
 
   /** Write to SQLite without closing. Skip UI reload — concurrent SQLite crashes the app. */
-  const persist = useCallback(async (body: string) => {
+  const persist = useCallback(async (body: string): Promise<boolean> => {
     const write = persistTargetRef.current;
-    if (!write) return;
+    if (!write) return true;
     const { target, date } = write;
     try {
       const saved = await saveNoteBody(target, date, body);
@@ -155,10 +157,21 @@ export function useNoteEditorSession(options: Options = {}) {
           sessionRef.current = { ...sessionRef.current, target: nextTarget };
         }
       }
-    } catch {
-      // Explicit Save still retries; don't interrupt dictation.
+      return true;
+    } catch (error) {
+      // While the sheet is open the next autosave, Save or close tries again, so
+      // nothing interrupts the writing. Once it is closed this was the last try.
+      if (!sessionRef.current) {
+        void notify({
+          title: t('note.couldNotSaveTitle', {
+            noun: t(target.kind === 'journal' ? 'note.journalNoun' : 'note.noteNoun'),
+          }),
+          message: error instanceof Error ? error.message : t('errors.somethingWentWrongRetry'),
+        });
+      }
+      return false;
     }
-  }, []);
+  }, [t]);
 
   /**
    * Write the chapter on screen, then reopen the sheet on `entryId`.

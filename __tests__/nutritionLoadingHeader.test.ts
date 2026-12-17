@@ -127,9 +127,8 @@ describe('the Nutrition tab while food data loads', () => {
 
   it('shows the day header, not a bare spinner', () => {
     const labels = renderNutrition();
-    // The header renders the calendar peek on every Home tab — its presence is
-    // how we know the header itself is up, spinner or no spinner.
-    expect(labels).toContain('Open calendar');
+    // The date line is how we know the header itself is up, spinner or no spinner.
+    expect(labels.some((label) => label.includes('resets at'))).toBe(true);
   });
 
   it('keeps the food-journal button in place once the notebook exists', () => {
@@ -154,7 +153,7 @@ describe('the Nutrition tab while food data loads', () => {
   it('leaves the action slot empty until the notebook pointer is read', () => {
     mockFoodJournal.ready = false;
     const labels = renderNutrition();
-    expect(labels).toContain('Open calendar');
+    expect(labels.some((label) => label.includes('resets at'))).toBe(true);
     expect(labels).not.toContain('Start a food journal');
   });
 });

@@ -62,18 +62,25 @@ function MoreScreen() {
   const setEveningCheckInEnabled = useSettingsStore((s) => s.setEveningCheckInEnabled);
   const eveningCheckInTime = useSettingsStore((s) => s.eveningCheckInTime);
   const setEveningCheckInTime = useSettingsStore((s) => s.setEveningCheckInTime);
+  const morningNudgeEnabled = useSettingsStore((s) => s.morningNudgeEnabled);
+  const setMorningNudgeEnabled = useSettingsStore((s) => s.setMorningNudgeEnabled);
+  const morningNudgeTime = useSettingsStore((s) => s.morningNudgeTime);
+  const setMorningNudgeTime = useSettingsStore((s) => s.setMorningNudgeTime);
   const refreshWeather = useWeatherStore((s) => s.refresh);
   const clearWeather = useWeatherStore((s) => s.clear);
   const notebooks = useJournalNotebookStore((s) => s.notebooks);
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
   const [checkInTimeOpen, setCheckInTimeOpen] = useState(false);
+  const [nudgeTimeOpen, setNudgeTimeOpen] = useState(false);
   const [clearNotebookVisible, setClearNotebookVisible] = useState(false);
   const [clearNotebookBusy, setClearNotebookBusy] = useState(false);
   const {
     busy,
     importAvailable,
     clearSheetVisible,
+    saveToPhoneAvailable,
     handleExport,
+    handleSaveToPhone,
     handleImport,
     openClearSheet,
     dismissClearSheet,
@@ -128,12 +135,15 @@ function MoreScreen() {
   };
 
   /**
-   * Turning the check-in on asks for notification permission first: a switch
+   * Turning a reminder on asks for notification permission first: a switch
    * that reads "on" while the system drops every notification would be a lie.
    * Where this build has no notifications at all, the preference is still
    * kept — nothing can fire, and it travels with a backup.
    */
-  const handleEveningCheckInToggle = async (enabled: boolean) => {
+  const handleReminderToggle = async (
+    enabled: boolean,
+    save: (enabled: boolean) => Promise<void>,
+  ) => {
     if (enabled && isNotificationsNativeAvailable()) {
       const granted = await requestNotificationPermissions();
       if (!granted) {
@@ -144,7 +154,7 @@ function MoreScreen() {
         return;
       }
     }
-    await setEveningCheckInEnabled(enabled);
+    await save(enabled);
   };
 
   return (
@@ -157,12 +167,6 @@ function MoreScreen() {
           <PageHeader title={t('home:dock.more')} />
 
           <SettingsGroup title={t('menu.sectionTitle')}>
-            <SettingsRow
-              icon="calendar-blank-outline"
-              title={t('menu.calendarTitle')}
-              chevron
-              onPress={() => navigation.navigate('Calendar')}
-            />
             <SettingsRow
               icon="chart-box-outline"
               title={t('menu.reviewTitle')}
@@ -180,18 +184,6 @@ function MoreScreen() {
               title={t('menu.finishedTodosTitle')}
               chevron
               onPress={() => navigation.navigate('TodoHistory')}
-            />
-            <SettingsRow
-              icon="silverware-fork-knife"
-              title={t('menu.foodTitle')}
-              chevron
-              onPress={() => navigation.navigate('Nutrition')}
-            />
-            <SettingsRow
-              icon="food-apple-outline"
-              title={t('menu.ingredientsTitle')}
-              chevron
-              onPress={() => navigation.navigate('Ingredients')}
             />
           </SettingsGroup>
 
@@ -251,11 +243,27 @@ function MoreScreen() {
 
           <SettingsGroup title={t('reminders.sectionTitle')}>
             <SettingsRow
+              icon="weather-sunset-up"
+              title={t('reminders.morningTitle')}
+              description={t('reminders.morningDescription')}
+              switchValue={morningNudgeEnabled}
+              onSwitch={(value) => void handleReminderToggle(value, setMorningNudgeEnabled)}
+            />
+            {morningNudgeEnabled ? (
+              <SettingsRow
+                icon="clock-outline"
+                title={t('reminders.morningTimeTitle')}
+                trailingValue={morningNudgeTime}
+                chevron
+                onPress={() => setNudgeTimeOpen(true)}
+              />
+            ) : null}
+            <SettingsRow
               icon="bell-outline"
               title={t('reminders.eveningTitle')}
               description={t('reminders.eveningDescription')}
               switchValue={eveningCheckInEnabled}
-              onSwitch={(value) => void handleEveningCheckInToggle(value)}
+              onSwitch={(value) => void handleReminderToggle(value, setEveningCheckInEnabled)}
             />
             {eveningCheckInEnabled ? (
               <SettingsRow
@@ -276,6 +284,15 @@ function MoreScreen() {
               busy={busy}
               onPress={busy ? undefined : () => void handleExport()}
             />
+            {saveToPhoneAvailable ? (
+              <SettingsRow
+                icon="cellphone-arrow-down"
+                title={t('data.saveToPhoneTitle')}
+                description={t('data.saveToPhoneDescription')}
+                busy={busy}
+                onPress={busy ? undefined : () => void handleSaveToPhone()}
+              />
+            ) : null}
             <SettingsRow
               icon="cloud-download-outline"
               title={t('data.importTitle')}
@@ -318,7 +335,15 @@ function MoreScreen() {
       </HomeTabScrollView>
 
       <CheckInTimeSheet
+        visible={nudgeTimeOpen}
+        title={t('reminders.morningTimeTitle')}
+        value={morningNudgeTime}
+        onDismiss={() => setNudgeTimeOpen(false)}
+        onSave={setMorningNudgeTime}
+      />
+      <CheckInTimeSheet
         visible={checkInTimeOpen}
+        title={t('reminders.timeTitle')}
         value={eveningCheckInTime}
         onDismiss={() => setCheckInTimeOpen(false)}
         onSave={setEveningCheckInTime}

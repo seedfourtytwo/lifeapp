@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 import { i18n } from '../i18n';
 import type { ElementDefinition, HabitConfig } from '../protocol';
 import { HabitConfigSchema } from '../protocol';
@@ -25,9 +25,14 @@ type NotificationsModule = typeof import('expo-notifications');
 let notificationsModule: NotificationsModule | null = null;
 let notificationsUnavailable = false;
 
-/** Avoid importing expo-notifications when the native module is missing (old dev client). */
+/**
+ * Avoid importing expo-notifications when the native module is missing (old dev
+ * client). Asked of Expo, not of React Native's `NativeModules`: on the new
+ * architecture Expo modules are never listed there, so that check said "missing"
+ * in every build and no reminder was ever scheduled.
+ */
 export function isNotificationsNativeAvailable(): boolean {
-  return NativeModules.ExpoPushTokenManager != null;
+  return requireOptionalNativeModule('ExpoPushTokenManager') != null;
 }
 
 async function getNotifications(): Promise<NotificationsModule | null> {

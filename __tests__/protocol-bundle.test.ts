@@ -131,29 +131,39 @@ describe('Life Protocol bundle', () => {
     ).toThrow(/unknown element/);
   });
 
-  it('rejects timer meta on boolean habits', () => {
-    const booleanHabit = {
+  // A habit can be switched between check-off and timer after it has history.
+  // The old rows are legitimate, and a backup must never be refused over them.
+  it.each([
+    [
+      'timer sessions on a habit that is now a check-off',
+      'boolean' as const,
+      60,
+      {
+        source: 'timer_session',
+        startedAt: '2025-01-02T09:45:00.000Z',
+        endedAt: '2025-01-02T10:00:00.000Z',
+        durationSeconds: 60,
+      },
+    ],
+    ['ticks on a habit that is now a timer', 'timer' as const, 1, { source: 'habit_tick' }],
+  ])('accepts %s', (_label, trackingMode, value, meta) => {
+    const habit = {
       ...habitElement,
       id: '550e8400-e29b-41d4-a716-446655440013',
-      config: HabitConfigSchema.parse({ timeSlot: 'anytime', trackingMode: 'boolean' }),
+      config: HabitConfigSchema.parse({ timeSlot: 'anytime', trackingMode }),
+    };
+    const event = {
+      id: '550e8400-e29b-41d4-a716-446655440014',
+      elementId: habit.id,
+      timestamp: '2025-01-02T10:00:00.000Z',
+      date: '2025-01-02',
+      value,
+      meta,
+      protocolVersion: PROTOCOL_VERSION,
     };
 
-    expect(() =>
-      validateEventForElement(booleanHabit, {
-        id: '550e8400-e29b-41d4-a716-446655440014',
-        elementId: booleanHabit.id,
-        timestamp: '2025-01-02T10:00:00.000Z',
-        date: '2025-01-02',
-        value: 60,
-        meta: {
-          source: 'timer_session',
-          startedAt: '2025-01-02T09:45:00.000Z',
-          endedAt: '2025-01-02T10:00:00.000Z',
-          durationSeconds: 60,
-        },
-        protocolVersion: PROTOCOL_VERSION,
-      }),
-    ).toThrow(/timer_session/);
+    const bundle = createProtocolBundle({ elements: [habit], dashboard: [], events: [event] });
+    expect(parseProtocolBundle(JSON.parse(JSON.stringify(bundle))).events).toHaveLength(1);
   });
 });
 

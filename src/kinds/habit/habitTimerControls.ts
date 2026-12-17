@@ -14,6 +14,7 @@ import {
   type ActiveTimerSession,
   type HabitConfig,
 } from '../../protocol';
+import { refreshTodayFromDb } from '../../hooks/refreshAllDailyData';
 import { useElementStore } from '../../store/elementStore';
 import {
   isTimerRunningInWidget,
@@ -22,13 +23,10 @@ import {
 } from '../../store/eventStore';
 import { currentAppCalendarDate } from '../../utils/dayRollover';
 import {
-  getFocusedHabitId,
-  peekAdjacentHabit,
   setFocusedHabitId,
 } from './habitLockScreenQueue';
 import {
   lockScreenMetaFor,
-  presentFocusedHabitReady,
   refreshLockScreenTicker,
 } from './habitTimerPresentation';
 import { stopHabitTimerLockScreenTicker } from './habitTimerLockScreen';
@@ -86,6 +84,19 @@ async function finalizeOtherTimers(exceptElementId: string): Promise<void> {
   }
 }
 
+/** One activity at a time, whoever started it: the widget ends its other timers the same way. */
+async function finalizeOtherWidgetTimers(exceptElementId: string): Promise<void> {
+  await useEventStore.getState().loadWidgetTimerSessions();
+  const otherIds = Object.keys(useEventStore.getState().widgetTimerSessions).filter(
+    (id) => id !== exceptElementId,
+  );
+  if (otherIds.length === 0) return;
+  // The widget's process stops each one and logs its time, so what this screen
+  // shows for them is read again.
+  for (const id of otherIds) await stopWidgetTimer(id);
+  void refreshTodayFromDb();
+}
+
 let timerStartChain: Promise<void> = Promise.resolve();
 
 function enqueueTimerStart(work: () => Promise<void>): Promise<void> {
@@ -97,11 +108,16 @@ function enqueueTimerStart(work: () => Promise<void>): Promise<void> {
   return next;
 }
 
+/**
+ * Log the session and end playback. Nothing is lined up after it: the player
+ * used to stay on the lock screen holding the next habit, which the widget
+ * does better and nobody asked to be led to.
+ */
 export async function finishHabitTimer(
   elementId: string,
   config: HabitConfig,
   trackCompleted = false,
-  options?: { advance?: boolean; playChime?: boolean },
+  options?: { playChime?: boolean },
 ): Promise<void> {
   const date = currentAppCalendarDate();
   stopHabitTimerLockScreenTicker();
@@ -110,18 +126,6 @@ export async function finishHabitTimer(
     trackCompleted,
     playChime: options?.playChime,
   });
-
-  if (options?.advance === false) {
-    return;
-  }
-
-  const next = peekAdjacentHabit('next');
-  if (next && next.element.id !== elementId) {
-    setFocusedHabitId(next.element.id);
-  } else {
-    setFocusedHabitId(elementId);
-  }
-  await presentFocusedHabitReady();
 }
 
 function alertCouldNotStart(error: unknown): void {
@@ -180,6 +184,7 @@ async function startFromIdle(
       return;
     }
     await finalizeOtherTimers(elementId);
+    await finalizeOtherWidgetTimers(elementId);
     if (useEventStore.getState().activeTimerSessions[elementId]) return;
     setFocusedHabitId(elementId);
     useEventStore.getState().startHabitTimer(elementId);
@@ -270,9 +275,6 @@ export async function resetHabitTimerToday(
   stopHabitTimerLockScreenTicker();
   await stopHabitSound();
   const removed = await useEventStore.getState().resetHabitToday(elementId, config, date);
-  if (getFocusedHabitId() === elementId) {
-    await presentFocusedHabitReady();
-  }
   return () => useEventStore.getState().restoreHabitDay(elementId, config, removed, date);
 }
 

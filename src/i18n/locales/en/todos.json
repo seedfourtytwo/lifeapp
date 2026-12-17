@@ -48,6 +48,9 @@
     "empty": "Nothing completed yet.",
     "emptySearch": "No completed todo matches that.",
     "completedAt": "Done {{time}}",
-    "loadFailed": "Could not load your history."
+    "loadFailed": "Could not load your history.",
+    "reopenTitle": "Put {{title}} back on Today?",
+    "reopenBody": "It stops counting as done that day.",
+    "reopenAction": "Put it back"
   }
 }

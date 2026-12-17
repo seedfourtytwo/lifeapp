@@ -29,6 +29,8 @@ export async function readAppSettings(db: SQLiteDatabase): Promise<AppSettings> 
     APP_SETTING_KEYS.eveningCheckInEnabled,
     APP_SETTING_KEYS.eveningCheckInTime,
     APP_SETTING_KEYS.habitRemindersEnabled,
+    APP_SETTING_KEYS.morningNudgeEnabled,
+    APP_SETTING_KEYS.morningNudgeTime,
     APP_SETTING_KEYS.weatherWidgetEnabled,
     APP_SETTING_KEYS.weatherLocationMode,
     APP_SETTING_KEYS.weatherPlaceName,
@@ -68,6 +70,10 @@ export async function readAppSettings(db: SQLiteDatabase): Promise<AppSettings> 
   if (parsedTime) {
     settings.eveningCheckInTime = parsedTime;
   }
+  const nudgeEnabled = parseStoredBool(stored.get(APP_SETTING_KEYS.morningNudgeEnabled) ?? null);
+  if (nudgeEnabled !== undefined) settings.morningNudgeEnabled = nudgeEnabled;
+  const nudgeTime = parseEveningCheckInTime(stored.get(APP_SETTING_KEYS.morningNudgeTime));
+  if (nudgeTime) settings.morningNudgeTime = nudgeTime;
   if (weatherWidgetEnabled === 'true' || weatherWidgetEnabled === 'false') {
     settings.weatherWidgetEnabled = weatherWidgetEnabled === 'true';
   }
@@ -111,6 +117,20 @@ export async function writeAppSettings(
       db,
       APP_SETTING_KEYS.eveningCheckInTime,
       settings.eveningCheckInTime || DEFAULT_EVENING_CHECK_IN_TIME,
+    );
+  }
+  if (settings.morningNudgeEnabled !== undefined) {
+    await settingsRepo.setSetting(
+      db,
+      APP_SETTING_KEYS.morningNudgeEnabled,
+      settings.morningNudgeEnabled ? 'true' : 'false',
+    );
+  }
+  if (settings.morningNudgeTime !== undefined) {
+    await settingsRepo.setSetting(
+      db,
+      APP_SETTING_KEYS.morningNudgeTime,
+      settings.morningNudgeTime,
     );
   }
   if (settings.weatherWidgetEnabled !== undefined) {

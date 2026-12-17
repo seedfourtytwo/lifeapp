@@ -3,7 +3,6 @@ import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Text, useTheme } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
-import CalendarPeekSheet from '../../components/CalendarPeekSheet';
 import WeatherPeekSheet from '../../components/weather/WeatherPeekSheet';
 import { useSettingsStore } from '../../store/settingsStore';
 import { useWeatherStore } from '../../store/weatherStore';
@@ -19,16 +18,14 @@ interface Props {
 }
 
 /**
- * The two things that sit beside the date on the Today page: what the weather
- * is, and whether anything is coming up.
+ * What the weather is, beside the date: one glyph that opens a small panel.
  *
- * Both are one glyph that opens the same kind of small panel. They live inside
- * `DayHeader` rather than being passed in through its `actions` slot, because
- * that slot is already taken on several pages and these two belong to
- * the header itself, not to whichever tab is showing.
+ * It lives inside `DayHeader` rather than being passed in through its
+ * `actions` slot, because that slot is already taken on several pages and the
+ * weather belongs to the header itself, not to whichever tab is showing.
  *
- * The calendar glyph is unconditional: it reads nothing until it is tapped, so
- * there is no cost to switch off. Weather keeps its switch — it fetches.
+ * The calendar glyph that stood beside it is gone: the owner has no events, so
+ * the calendar is out of sight, like food. `CalendarPeekSheet` is what it opened.
  */
 export default function DayHeaderPeeks({ now }: Props) {
   const theme = useTheme();
@@ -40,7 +37,6 @@ export default function DayHeaderPeeks({ now }: Props) {
   const offline = useWeatherStore((s) => s.offline);
   const error = useWeatherStore((s) => s.error);
   const [weatherOpen, setWeatherOpen] = useState(false);
-  const [calendarOpen, setCalendarOpen] = useState(false);
 
   const status = weatherChipStatus({
     forecast,
@@ -89,20 +85,6 @@ export default function DayHeaderPeeks({ now }: Props) {
             </Text>
           </Pressable>
         ) : null}
-
-        <Pressable
-          onPress={() => setCalendarOpen(true)}
-          hitSlop={space.sm}
-          style={styles.chip}
-          accessibilityRole="button"
-          accessibilityLabel={t('calendarPeek.openCalendar')}
-        >
-          <MaterialCommunityIcons
-            name="calendar-blank-outline"
-            size={24}
-            color={theme.colors.onSurfaceVariant}
-          />
-        </Pressable>
       </View>
 
       {weatherEnabled ? (
@@ -114,8 +96,6 @@ export default function DayHeaderPeeks({ now }: Props) {
           placeName={placeName}
         />
       ) : null}
-
-      <CalendarPeekSheet visible={calendarOpen} onClose={() => setCalendarOpen(false)} />
     </>
   );
 }

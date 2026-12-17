@@ -255,8 +255,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   step: {
-    minWidth: 44,
-    minHeight: 44,
+    minWidth: 48,
+    minHeight: 48,
     paddingHorizontal: space.sm,
     alignItems: 'center',
     justifyContent: 'center',

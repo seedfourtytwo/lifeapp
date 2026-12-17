@@ -25,6 +25,15 @@ export async function exportBackupToFile(): Promise<ExportBackupResult> {
   return 'saved';
 }
 
+/** The browser's download already is a file on this device. */
+export function canSaveBackupToPhone(): boolean {
+  return false;
+}
+
+export async function saveBackupToPhone(): Promise<boolean> {
+  return false;
+}
+
 export async function importBackupFromFile(): Promise<boolean> {
   return new Promise((resolve, reject) => {
     const input = document.createElement('input');

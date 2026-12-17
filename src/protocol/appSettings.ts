@@ -68,12 +68,11 @@ export function isWeatherLocationMode(value: string): value is WeatherLocationMo
 /** Default local time for the evening unfinished-trackers digest. */
 export const DEFAULT_EVENING_CHECK_IN_TIME = '20:00';
 
-/**
- * On unless the user has stored a choice. Todos are the first feature that
- * depends on this reminder actually firing, and there is no settings UI to
- * turn it on with — so the default has to be the useful one.
- */
-export const DEFAULT_EVENING_CHECK_IN_ENABLED = true;
+/** Off until asked for, like every notification: the switch is on the More page. */
+export const DEFAULT_EVENING_CHECK_IN_ENABLED = false;
+
+/** Default local time for the morning nudge. */
+export const DEFAULT_MORNING_NUDGE_TIME = '09:00';
 
 const EveningCheckInTimeSchema = z
   .string()
@@ -91,6 +90,9 @@ const AppSettingsObjectSchema = z.object({
   eveningCheckInEnabled: z.boolean().optional(),
   /** Parked — no Settings UI or scheduler. Kept for backup import. */
   eveningCheckInTime: EveningCheckInTimeSchema.optional(),
+  /** One quiet notification, only on a day with nothing started. Sent by the widget's process. */
+  morningNudgeEnabled: z.boolean().optional(),
+  morningNudgeTime: EveningCheckInTimeSchema.optional(),
   /** @deprecated Prefer eveningCheckInEnabled — kept for backup import. */
   habitRemindersEnabled: z.boolean().optional(),
   weatherWidgetEnabled: z.boolean().optional(),
@@ -123,6 +125,9 @@ export const APP_SETTING_KEYS = {
   appLanguage: 'app_language',
   eveningCheckInEnabled: 'evening_check_in_enabled',
   eveningCheckInTime: 'evening_check_in_time',
+  /** Both read by the widget's process too: MorningNudge.kt. */
+  morningNudgeEnabled: 'morning_nudge_enabled',
+  morningNudgeTime: 'morning_nudge_time',
   /** Legacy key — read for migration only. */
   habitRemindersEnabled: 'habit_reminders_enabled',
   weatherWidgetEnabled: 'weather_widget_enabled',
@@ -133,6 +138,8 @@ export const APP_SETTING_KEYS = {
   foodJournalNotebookId: 'food_journal_notebook_id',
   /** Device UI state, not a preference: left out of backups on purpose. */
   homeLastTab: 'home_last_tab',
+  /** The folder backups are saved into on this phone. Device state, like the above. */
+  backupFolderUri: 'backup_folder_uri',
 } as const;
 
 /** Accepts flexible input (8:00, 800, 08:00) and returns strict HH:mm. */

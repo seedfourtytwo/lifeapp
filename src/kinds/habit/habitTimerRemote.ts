@@ -82,7 +82,7 @@ async function skipHabit(direction: 'next' | 'prev'): Promise<void> {
   const session = useEventStore.getState().activeTimerSessions[current.element.id];
   if (session) {
     try {
-      await finishHabitTimer(current.element.id, current.config, false, { advance: false });
+      await finishHabitTimer(current.element.id, current.config);
     } catch (error) {
       void notify({
         title: i18n.t('trackers:habitWidget.couldNotFinishTimerTitle'),

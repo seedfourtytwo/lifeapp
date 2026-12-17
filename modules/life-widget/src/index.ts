@@ -4,6 +4,7 @@ import { requireOptionalNativeModule } from 'expo-modules-core';
 type LifeWidgetNativeModule = {
   requestUpdate(): void;
   stopTimer(habitId: string): Promise<void>;
+  syncMorningNudge(): void;
 };
 
 /**
@@ -30,6 +31,19 @@ export function requestWidgetUpdate(): void {
     NativeModuleImpl.requestUpdate();
   } catch (error) {
     console.warn('Widget update request failed', error);
+  }
+}
+
+/**
+ * Tell the widget's process that the morning nudge's settings are there to be
+ * read: it owns the alarm and the notification. Works with no widget placed.
+ */
+export function syncMorningNudge(): void {
+  if (!NativeModuleImpl?.syncMorningNudge) return;
+  try {
+    NativeModuleImpl.syncMorningNudge();
+  } catch (error) {
+    console.warn('Morning nudge sync failed', error);
   }
 }
 

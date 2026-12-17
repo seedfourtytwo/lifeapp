@@ -16,7 +16,9 @@ import {
   msUntilNextAppDay,
 } from '../utils/dayRollover';
 
-async function finalizeTimersForPreviousDay(previousDate: string): Promise<void> {
+export async function finalizeTimersForPreviousDay(previousDate: string): Promise<void> {
+  // First let go of what the widget took over: it logs those minutes itself.
+  await useEventStore.getState().releaseTimersTakenByWidget();
   const sessions = useEventStore.getState().activeTimerSessions;
   const ids = Object.keys(sessions);
   if (ids.length === 0) return;

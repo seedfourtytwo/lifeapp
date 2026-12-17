@@ -87,7 +87,7 @@ the widget and Review cannot disagree.
 More stops being a menu that leads to a settings screen. It **is** the settings
 page, with a Manage group on top:
 
-- Manage: Trackers · Finished todos · Food · Ingredients
+- Manage: Trackers · Finished todos (Food and Ingredients hidden since Dec 2026)
 - Look: theme
 - General: language, weather on Today, location
 - Reminders: evening check-in (switch + time) — the preference existed with no UI

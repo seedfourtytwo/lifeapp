@@ -341,6 +341,30 @@ export async function applyHabitDayIntent(
 }
 
 /**
+ * Log a finished timer session. Time logged on a skipped day un-skips it, as a
+ * tick does (`applyHabitDayIntent`) and as the widget does (`writeTimerLog`).
+ */
+export async function logTimerSession(
+  db: SQLiteDatabase,
+  event: LifeEvent,
+  config: HabitConfig,
+): Promise<{ total: number; done: boolean; wasDone: boolean }> {
+  return withImmediateTransaction(db, async () => {
+    const before = await getEventsForElementOnDate(db, event.elementId, event.date);
+    const storedTotal = before.reduce((sum, row) => sum + row.value, 0);
+    await deleteEventsById(db, before.filter(isSkipEvent));
+    await insertEvent(db, event);
+    const after = [...before.filter((row) => !isSkipEvent(row)), event];
+    const total = storedTotal + event.value;
+    return {
+      total,
+      done: isHabitDayComplete(total, config, after),
+      wasDone: isHabitDayComplete(storedTotal, config, before),
+    };
+  });
+}
+
+/**
  * Delete a day's events for one element and resolve to exactly what was
  * deleted, in one transaction — so an Undo puts back everything the clear
  * removed, including a row another writer added a moment before.

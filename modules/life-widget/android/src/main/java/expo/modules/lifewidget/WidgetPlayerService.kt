@@ -53,6 +53,9 @@ class WidgetPlayerService : Service() {
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    // First, before any way out: a service asked for with startForegroundService
+    // that stops without this takes the whole process down, timers included.
+    startForeground(NOTIFICATION_ID, buildNotification(playing = player?.isPlaying ?: true))
     val id = intent?.getStringExtra(EXTRA_HABIT_ID)
     val track = intent?.getStringExtra(EXTRA_TRACK_ID)
     if (id == null || track == null) {
@@ -72,9 +75,12 @@ class WidgetPlayerService : Service() {
     val sameHabit = playingHabitId == id
     playingHabitId = id
     habitName = intent.getStringExtra(EXTRA_HABIT_NAME) ?: ""
-    // Within the few seconds the system allows after startForegroundService.
+    // Again, now that the habit's name and buttons are known.
     startForeground(NOTIFICATION_ID, buildNotification(playing = true))
     play(track, intent.getBooleanExtra(EXTRA_LOOP, true), intent.getLongExtra(EXTRA_POSITION_MS, 0), sameHabit)
+    // Paused while the system was still creating the service: the timer is
+    // already stored as paused, so the sound must not run on without it.
+    if (pausedHabitId == id) pausePlayback()
     return START_NOT_STICKY
   }
 
@@ -173,6 +179,9 @@ class WidgetPlayerService : Service() {
    */
   private fun stopPlayback(startId: Int? = null) {
     releasePlayer()
+    // Nothing is this instance's any more, so its onDestroy cannot clear the
+    // habit of a Play issued since, which a new instance is about to carry out.
+    playingHabitId = null
     stopForeground(STOP_FOREGROUND_REMOVE)
     if (startId != null) stopSelf(startId) else stopSelf()
   }
@@ -252,7 +261,7 @@ class WidgetPlayerService : Service() {
     unregisterReceiver(noisyReceiver)
     releasePlayer()
     instance = null
-    if (habitId == playingHabitId) habitId = null
+    if (playingHabitId != null && habitId == playingHabitId) habitId = null
     super.onDestroy()
   }
 
@@ -280,12 +289,17 @@ class WidgetPlayerService : Service() {
     var habitId: String? = null
       private set
 
+    /** The habit last told to pause, until the next Play. Read by a service still starting. */
+    @Volatile
+    private var pausedHabitId: String? = null
+
     /** Carries out the player's side of a timer action. Safe from any thread. */
     fun apply(context: Context, request: WidgetDb.PlayerRequest) {
       when (val command = request.command) {
         is PlayerCommand.None -> Unit
         is PlayerCommand.Play -> {
           habitId = request.habitId
+          pausedHabitId = null
           val intent = Intent(context, WidgetPlayerService::class.java)
             .putExtra(EXTRA_HABIT_ID, request.habitId)
             .putExtra(EXTRA_HABIT_NAME, request.habitName)
@@ -301,7 +315,10 @@ class WidgetPlayerService : Service() {
             habitId = null
           }
         }
-        is PlayerCommand.Pause -> mainHandler.post { instance?.pausePlayback() }
+        is PlayerCommand.Pause -> {
+          pausedHabitId = request.habitId
+          mainHandler.post { instance?.pausePlayback() }
+        }
         is PlayerCommand.StopAll -> {
           habitId = null
           mainHandler.post { instance?.stopPlayback() }

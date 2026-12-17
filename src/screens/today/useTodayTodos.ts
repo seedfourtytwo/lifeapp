@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
+import { notify } from '../../components/sheet/confirm';
 import type { Todo } from '../../protocol';
 import { useTodoStore } from '../../store/todoStore';
 import { playHabitCompleteHaptic } from '../../utils/habitHaptics';
@@ -98,12 +99,26 @@ export function useTodayTodos(today: string, undoBar: UndoBar): TodayTodos {
   const latest = useRef({ undoBar, t });
   latest.current = { undoBar, t };
 
+  /** A write that failed: the list still shows what SQLite holds, so say why. */
+  const tellNotSaved = useCallback((error: unknown) => {
+    const { t: tTodos } = latest.current;
+    void notify({
+      title: tTodos('common:alerts.couldNotSave'),
+      message:
+        error instanceof Error ? error.message : tTodos('common:errors.somethingWentWrongRetry'),
+    });
+  }, []);
+
   const submitDraft = useCallback(() => {
     const title = draftTitle.trim();
     if (title.length === 0) return;
     setDraftTitle('');
-    void create({ title });
-  }, [draftTitle, create]);
+    create({ title }).catch((error) => {
+      // Give the words back, unless something new is already being typed.
+      setDraftTitle((current) => (current.length > 0 ? current : title));
+      tellNotSaved(error);
+    });
+  }, [draftTitle, create, tellNotSaved]);
 
   const onFinish = useCallback(
     (todo: Todo) => {
@@ -113,16 +128,16 @@ export function useTodayTodos(today: string, undoBar: UndoBar): TodayTodos {
         message: tTodos('undo.done', { title: todo.title }),
         undo: () => setCompleted(todo.id, false),
       });
-      void setCompleted(todo.id, true);
+      setCompleted(todo.id, true).catch(tellNotSaved);
     },
-    [setCompleted],
+    [setCompleted, tellNotSaved],
   );
 
   const onReopen = useCallback(
     (todo: Todo) => {
-      void setCompleted(todo.id, false);
+      setCompleted(todo.id, false).catch(tellNotSaved);
     },
-    [setCompleted],
+    [setCompleted, tellNotSaved],
   );
 
   const onDelete = useCallback(

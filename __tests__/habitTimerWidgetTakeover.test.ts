@@ -19,6 +19,7 @@ jest.mock('../src/store/eventStore', () => ({
     getState: jest.fn(),
   },
 }));
+jest.mock('../src/hooks/refreshAllDailyData', () => ({ refreshTodayFromDb: jest.fn() }));
 jest.mock('../src/kinds/habit/habitLockScreenQueue', () => ({
   getFocusedHabitId: jest.fn(),
   peekAdjacentHabit: jest.fn(),
@@ -39,7 +40,9 @@ import {
   settleConfirm,
   type SheetRequest,
 } from '../src/components/sheet/confirm';
-import { startHabitTimerSession } from '../src/kinds/habit/habitTimerControls';
+import { refreshTodayFromDb } from '../src/hooks/refreshAllDailyData';
+import { presentFocusedHabitReady } from '../src/kinds/habit/habitTimerPresentation';
+import { finishHabitTimer, startHabitTimerSession } from '../src/kinds/habit/habitTimerControls';
 import { isTimerRunningInWidget, useEventStore } from '../src/store/eventStore';
 
 const stopWidget = stopWidgetTimer as jest.Mock;
@@ -76,6 +79,8 @@ describe('taking a habit timer over from the widget', () => {
     });
     (useEventStore.getState as jest.Mock).mockReturnValue({
       activeTimerSessions: {},
+      widgetTimerSessions: {},
+      loadWidgetTimerSessions: jest.fn(() => Promise.resolve()),
       startHabitTimer,
     });
     runningInWidget.mockResolvedValue(true);
@@ -136,5 +141,35 @@ describe('taking a habit timer over from the widget', () => {
     expect(startHabitTimer).not.toHaveBeenCalled();
     expect(asked).toHaveLength(2);
     expect(asked[1]).toMatchObject({ kind: 'notify', message: 'boom' });
+  });
+
+  it('ends a timer the widget runs on another habit: one activity at a time', async () => {
+    runningInWidget.mockResolvedValue(false);
+    (useEventStore.getState as jest.Mock).mockReturnValue({
+      activeTimerSessions: {},
+      widgetTimerSessions: { other: {} },
+      loadWidgetTimerSessions: jest.fn(() => Promise.resolve()),
+      startHabitTimer,
+    });
+
+    startHabitTimerSession('h1', config);
+    await flush();
+
+    expect(stopWidget).toHaveBeenCalledWith('other');
+    expect(refreshTodayFromDb).toHaveBeenCalledTimes(1);
+    expect(startHabitTimer).toHaveBeenCalledWith('h1');
+    expect(stopWidget.mock.invocationCallOrder[0]).toBeLessThan(
+      startHabitTimer.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('stopping a timer ends playback and lines nothing up after it', async () => {
+    const stopHabitTimer = jest.fn(() => Promise.resolve());
+    (useEventStore.getState as jest.Mock).mockReturnValue({ stopHabitTimer });
+
+    await finishHabitTimer('h1', config);
+
+    expect(stopHabitTimer).toHaveBeenCalledTimes(1);
+    expect(presentFocusedHabitReady).not.toHaveBeenCalled();
   });
 });

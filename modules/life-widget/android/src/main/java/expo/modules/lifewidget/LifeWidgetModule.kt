@@ -20,6 +20,14 @@ class LifeWidgetModule : Module() {
       }
     }
 
+    /** The ":widget" process reads the setting, sets the alarm and posts the notification. */
+    Function("syncMorningNudge") {
+      val context = appContext.reactContext
+      if (context != null) {
+        WidgetActions.requestRefresh(context)
+      }
+    }
+
     /**
      * Stop the widget's timer for this habit, so the app can take it over.
      * Still only a broadcast: the ":widget" process owns that table and does

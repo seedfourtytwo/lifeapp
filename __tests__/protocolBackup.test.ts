@@ -206,6 +206,8 @@ describe('protocol backup settings', () => {
       theme_mode: 'dark',
       evening_check_in_enabled: 'true',
       evening_check_in_time: '19:45',
+      morning_nudge_enabled: 'true',
+      morning_nudge_time: '08:30',
     };
     (settingsRepo.getSettings as jest.Mock).mockImplementation(
       async (_db: unknown, keys: readonly string[]) => {
@@ -221,6 +223,8 @@ describe('protocol backup settings', () => {
       themeMode: 'dark',
       eveningCheckInEnabled: true,
       eveningCheckInTime: '19:45',
+      morningNudgeEnabled: true,
+      morningNudgeTime: '08:30',
     });
   });
 
@@ -272,6 +276,12 @@ describe('protocol backup settings', () => {
       'evening_check_in_time',
       '20:00',
     );
+  });
+
+  it('restores the morning nudge', async () => {
+    await writeAppSettings(db as never, { morningNudgeEnabled: true, morningNudgeTime: '08:30' });
+    expect(settingsRepo.setSetting).toHaveBeenCalledWith(db, 'morning_nudge_enabled', 'true');
+    expect(settingsRepo.setSetting).toHaveBeenCalledWith(db, 'morning_nudge_time', '08:30');
   });
 
   it('imports settings together with protocol data', async () => {
